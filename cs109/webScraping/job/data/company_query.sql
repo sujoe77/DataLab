@@ -12,12 +12,12 @@ select distinct labels from company
 order by labels
 ;
 
-
+select * from company where labels is null;
 
 select * from company where company in (select company
-from jobs
+from jobs_old j
 where 1=1
-and date_trunc('milliseconds', jobs.add_time) > '2026-06-01 00:00:00.000'::timestamp
+and date_trunc('milliseconds', j.add_time) > '2026-06-01 00:00:00.000'::timestamp
 group by company
 having count(*) > 5)
 and labels is null;
@@ -47,14 +47,14 @@ select * from company
 where labels like '%ignore%';
 
 select * from company
-where company.company in ('jem & fix')
+where company.company in ('Twoday')
 --where add_time is not null
 order by add_time desc;
 
 select company from company where labels like '%ignore%';
 
 select * from company
-where lower(company.company) ~* '.*(Teton).*';
+where lower(company.company) ~* '.*(usercentrics).*';
 --where lower(labels) ~* '.*(internet|it).*
 -- ';
 
