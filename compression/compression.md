@@ -408,9 +408,14 @@ Our data pipelines and stores implemented as:
 * Encoding + compression as stand alone module, change encoding and compression if necessary
 * measure performance
 
-### 5.5 General guides
+### 5.5 General Guidelines
 
-
+- **Start with bottlenecks:** Identify whether each module is CPU-, memory-, network-, or I/O-bound before selecting an algorithm.
+- **Use workload-specific strategies:** Prioritize latency for real-time services and compression ratio for historical storage and batch processing [13, 14].
+- **Benchmark the complete pipeline:** Include serialization, encoding, compression, and decompression using representative production data [8].
+- **Measure system impact:** Track CPU, memory, throughput, latency, storage, and recovery time—not just compression ratio.
+- **Keep it flexible:** Support multiple algorithms and gradual rollout, with compatibility and rollback mechanisms.
+- **Optimize iteratively:** Validate improvements in production and revisit decisions as workloads evolve.
 
 ## 6. Experiment
 
@@ -447,6 +452,12 @@ and some metrics also interesting like:
 "A Deep Dive into Common Open Formats for Analytical DBMSs"  evaluates the suitability of Apache Arrow, Parquet, and ORC as formats for subsumption in an analytical DBMS [23]
 
 ## 8. Summary
+
+Compression can reduce storage, memory usage, and network traffic, and improve performance when I/O is the bottleneck. However, CPU overhead and latency must also be considered.
+
+There is no universally optimal algorithm. The best solution depends on data characteristics, access patterns, infrastructure, and workload priorities. Combining type-aware encoding with general-purpose compression can provide further benefits [8, 9].
+
+For our systems, we should first identify bottlenecks, establish measurable baselines, and benchmark alternatives using representative financial data. Different modules and data tiers may require different strategies. Changes should be introduced incrementally and validated through production measurements.
 
 ## 9. References
 
