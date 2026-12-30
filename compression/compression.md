@@ -70,54 +70,54 @@ We should follow a systematic, measurement-driven approach to improve encoding a
    - Introduce changes incrementally, with monitoring and rollback mechanisms.
    - Validate improvements in production and revisit decisions as workloads evolve.
 
-### 3.2 Considerations
+### 3.2 What factors should influence our decisions?
 
-* Use case [2, 14]
-* Infrastructure and current implementation
-* 3 metrics, trade-offs, Pareto efficiency [2, 8, 14]
+   When evaluating encoding and compression solutions, we should consider the following factors. No single algorithm is optimal for every workload; the choice depends on data characteristics, system requirements, and the trade-offs involved.
 
-    compression ratio, compress speed, decompress speed
+   1. **Use cases and requirements [2, 14]**
 
-Effect of encoding and compression also depends on below:
+      Identify whether the primary goal is lower latency, higher throughput, reduced storage, or lower network bandwidth. Different use cases may require different solutions.
 
-* data types, like integer, float point, repeating values, other [4,5,9]
-* data distribution, sorted or not
-* data tiers, hot data, cold data etc [9, 13, 14]
+   2. **Performance trade-offs [2, 8, 14, 19]**
 
-* encoding + compression [8,9]
+      The three key compression metrics are:
+      - Compression ratio
+      - Compression speed
+      - Decompression speed
 
-* Multiple algos [9]
+      These metrics often compete with each other. We should evaluate candidate solutions using a Pareto-front approach rather than optimizing a single metric in isolation.
 
-Multiple compression algorithms are used in the same system, depends on use cases and data properties.
+   3. **Data characteristics [4, 5, 9]**
 
-* Storage, row-based, column based [9, 13]
+      Compression efficiency depends heavily on data types, value distributions, cardinality, ordering, and repetition. For example, dictionary encoding works well with low-cardinality data but may perform poorly on high-entropy data.
 
-* problems compression may bring [9]
+   4. **Encoding and compression combinations [8, 9]**
 
-> Compression backfires when the CPU cost of the codec outpaces the I/O it saves.
+      Consider combining type-aware encoding techniques with general-purpose compression. Different combinations may produce significantly different results. Multiple algorithms can coexist in the same system, selected according to data properties and use cases.
 
-Common errors like use compression on wrong data types, distributions, like dictionary encoding on high entropy data, use encoding required sorting on unsorted data etc.
+   5. **Storage layout and access patterns [9, 13, 14]**
 
-we should also consider below properties of the system
+      Row-based and column-based storage have different compression characteristics. We should also consider data lifecycle and access frequency, including hot, warm, and cold data.
 
-* Scalability[2]
-* latency, throughput [22]
-* CPU and memory usage
+   6. **System-level impact [2, 22]**
 
-* experiments [3, 8, 14]
+      Compression must be evaluated beyond codec performance. Consider its impact on CPU and memory consumption, end-to-end latency, throughput, scalability, and operational complexity.
 
-experiments should be done carefully on different data and use cases like Ebay, clickHouse example.
+   7. **Benchmarking and validation [3, 8, 14]**
 
-* best practices [4, 9]
+      Experiments should use representative datasets and realistic workloads. Results from other companies, such as Uber, eBay, ClickHouse, and KX, provide useful references, but their conclusions should be validated against our own systems.
 
-Multiple articles listed some guides and best practices.
+   8. **Potential drawbacks and best practices [4, 9]**
+
+      Compression can backfire when codec CPU costs exceed the I/O savings. Avoid applying algorithms to unsuitable data, and account for compatibility, maintainability, and recovery requirements.
 
 ### 3.3 Service categories
 
-depends on 3 metrics of compression, services are divided into 2 categories below, and use different strategies:
+Depends on 3 metrics of compression, services are divided into 3 categories below, and use different strategies:
 
 * latency sensitive
 * storage sensitive
+* reading or writing intensive
 
 ### 3.4 Data properties
 
@@ -132,10 +132,33 @@ data properties should be considered:
 * Cardinality
 * Sorted or not
 
-### 3.5 Storage
+### 3.5 Storage Layout
 
-Row based vs column based [9]
-Parquet, arrow, ORC
+Storage layout has a significant impact on compression efficiency, query performance, and resource utilization. The two common approaches are row-oriented and column-oriented storage [9, 10].
+
+**1. Row-oriented storage**
+
+- Stores all fields of a record together.
+- Suitable for workloads that frequently read or write complete records, such as individual market-data messages and transactional operations.
+- Different data types are mixed together, which generally limits the effectiveness of type-aware compression.
+- Commonly used in relational databases and message-oriented storage systems.
+
+**2. Column-oriented storage**
+
+- Stores values from the same column together.
+- Particularly suitable for analytical workloads that scan large datasets but access only a subset of columns.
+- Similar values are grouped together, making techniques such as dictionary encoding, RLE, delta encoding, and bit-packing more effective.
+- Common formats include Apache Parquet and ORC [16, 18]. Apache Arrow provides a columnar in-memory representation [17].
+
+**3. Considerations for financial data**
+
+Financial systems often need both layouts, depending on the workload:
+
+- Real-time market-data processing: row-oriented representation is often more suitable when complete messages are processed together and low latency is important.
+- Historical market-data storage and backtesting: column-oriented storage can be more efficient when querying selected fields across large numbers of records.
+- Mixed workloads: consider separating the ingestion format from the analytical storage format, converting data into a columnar layout when appropriate.
+
+The choice should be based on actual access patterns, compression efficiency, query performance, and conversion overhead—not compression ratio alone [9, 23, 25].
 
 ### 3.6 Data access patterns
 
@@ -167,7 +190,7 @@ There are basicly 2 stages for the optimization, encoding and compression, as me
 This can also be see from Uber's post about testing performance of this 2 stages combinations[8].
 
 ## 4. Ecoding formats and Compression Algorithms
-### 4.x Row based encoding
+### 4.1 Row based encoding
 
 Row-based encoding are typically include Protobuf, Thrift, Avro, they are focused on serialize structured data, for examples, below json
 
@@ -189,7 +212,7 @@ these techniques can transfer data from text to binary, also reduce the size of 
 
 ![](https://clickhouse.com/uploads/eng_resource_0_datacompression_7b602f8519.png)
 
-### 4.x Column based encoding formats
+### 4.2 Column based encoding formats
 
 as mentioned in multiple places, include:
 
@@ -222,7 +245,7 @@ How to apply to different data in finance
 | Order type | 	Dictionary, RLE|
 | Sequence number | Delta, FOR, Bit Packing|
 
-### 4.x General-purpose Compression algorithms
+### 4.3 General-purpose Compression algorithms
 
 General-purpose compression has no idea how the data looks like, they are data type agnostic.
 
@@ -247,7 +270,7 @@ Frequently used compression algorithms and their use cases as below:
 | Zlib	| DEFLATE implementation/library	| Applications and network protocols |
 | Gzip	| DEFLATE file format	| HTTP, logs, backups |
 
-##### 4.x.1 matrices and their use cases
+##### 4.3.1 matrices and their use cases
 
 Compression Algorithms are measured with 3 metrics:
 
@@ -268,11 +291,11 @@ Gzip	| Medium–high	| Medium–low	| Medium	| Low–moderate |
 
 we can not find a single algorithm that can achieve best compression ratio and fastest compress / decompress speed at the same time, so there must be some trade offs.
 
-Good compression ratio is useful when ...
+Good compression ratio is useful when latency is not a priority, and IO or storage can be a problem.
 
-fast compress speed are used when ...
+fast compress speed are used when consuming big amount of data and mostly write intensive.
 
-fast decompress speed are desired when ...
+fast decompress speed are desired when latency matters on read intensive workload.
 
 general guide lines when choose compression algorithms in Financial systems [A7]:
 
@@ -290,7 +313,7 @@ general guide lines when choose compression algorithms in Financial systems [A7]
 | Web trading applications        | Brotli, Zstd, gzip                 | Network transfer          |
 | Long-term archives              | Zstd, LZMA                         | Storage cost              |
 
-##### 4.x.2 In practice
+##### 4.3.2 In practice
 
 how compression algorithms are used in real production systems
 
@@ -300,14 +323,12 @@ Uber did a good research on encoding and compression algorithms
 
 Ebay
 
-#### 3.2.4 good practice in financial industry
-
 some examples like kdb+, databento
 
 ## 5. Implementation
-### 5.x Use cases
+### 5.1 Use cases
 
-we have total xx modules, and we can consider divide them into 2 groups:
+we have total around 30 modules, and we can consider divide them into 2 groups:
 
 * latency sensitive
 
@@ -317,7 +338,7 @@ include RFQ related, and curves data etc
 
 Mainly EOD grid jobs in the evening, we care not much about latency, but need process large amount of data and transfer to and from cloud, that make compression ratio with higher priority, but also need to keep in mind, we need to finish all these jobs within 30 minutes when doing recovery.
 
-### 5.1 Infrastructure
+### 5.2 Infrastructure
 
 our current Infrastructure include:
 
@@ -337,7 +358,7 @@ And our data tiers include:
 * 3rd tier, RocksDB
 * 4th tier, CL, storages service
 
-### 5.0 Current implementation
+### 5.3 Current implementation
 
 Our data pipelines and stores implemented as:
 
@@ -364,13 +385,17 @@ Our data pipelines and stores implemented as:
 
   gzip on some data from CL, and in Redis
 
-### 5.x proposed improvements
+### 5.4 proposed improvements
 
 * Review requirements and implementation of impotant data and modules, find pain points
 * Make sure data are in the right tier
 * Consider column based storage and encoding if necessary
 * Encoding + compression as stand alone module, change encoding and compression if necessary
 * measure performance
+
+### 5.5 general guides
+
+
 
 ## 6. Experiment
 
