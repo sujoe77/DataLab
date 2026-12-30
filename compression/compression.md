@@ -315,15 +315,30 @@ general guide lines when choose compression algorithms in Financial systems [A7]
 
 ##### 4.3.2 In practice
 
-how compression algorithms are used in real production systems
+Real-world implementations demonstrate that compression strategies should be selected according to workload characteristics rather than compression ratio alone.
 
-kdb+ mentioned 3 tiers
+**1. kdb+: Tiered compression for financial data [13, 14]**
 
-Uber did a good research on encoding and compression algorithms
+kdb+ uses different storage tiers to balance performance and cost:
+- **Hot (RDB):** Recent data is kept in memory, prioritizing low latency and fast ingestion.
+- **Warm (IDB):** Intraday data uses moderate compression to balance storage and query performance.
+- **Cold (HDB):** Historical data can use more aggressive compression to reduce storage costs.
 
-Ebay
+The KX case study using NYSE TAQ data illustrates how the optimal algorithm also depends on storage hardware and whether workloads are CPU- or I/O-bound.
 
-some examples like kdb+, databento
+**2. Uber: Benchmark serialization and compression together [8]**
+
+Uber evaluated serialization formats and compression algorithms using production data. Its experience highlights the importance of benchmarking the complete pipeline, including serialization, compression, and decompression, rather than evaluating codecs in isolation.
+
+**3. eBay: Reduce network I/O [3]**
+
+eBay investigated compression for its shopping-cart service, comparing algorithms such as Snappy, LZ4, and Gzip. The results demonstrate the importance of balancing bandwidth savings, CPU overhead, and payload size.
+
+**4. Databento: Zstd for historical market data [12]**
+
+Databento uses Zstd for historical market-data distribution, benefiting from its balance of compression ratio and decompression speed. This illustrates why batch-oriented historical data can benefit from different strategies than latency-sensitive real-time feeds.
+
+**Key takeaway:** Production systems often combine multiple algorithms. The right choice depends on data characteristics, access patterns, hardware, and the trade-offs between CPU, latency, throughput, and storage costs.
 
 ## 5. Implementation
 ### 5.1 Use cases
@@ -393,7 +408,7 @@ Our data pipelines and stores implemented as:
 * Encoding + compression as stand alone module, change encoding and compression if necessary
 * measure performance
 
-### 5.5 general guides
+### 5.5 General guides
 
 
 
