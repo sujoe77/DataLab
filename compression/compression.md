@@ -1,4 +1,4 @@
-# zstd
+# Data encoding and compression improvements
 
 ## 1. Introduction
 
