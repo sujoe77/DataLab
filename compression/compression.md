@@ -1,5 +1,7 @@
 # Data encoding and compression improvements
 
+*Some sections improved with help of ChatGpt
+
 ## 1. Introduction
 
 how compression helps [2,3,9,4]
@@ -424,32 +426,16 @@ Also measure influence on CPU and memory usage.
 
 We are supposed to do the same measure latency, storage, and CPU, Memory usage on different servcies. Good examples are KX case study. [14]
 
-## 7. Related works and what's next
+## 7. Related Works and What's Next
 
-FB engineering supplied the details of zstd [2]
+Existing research and industry experiences provide useful guidance from different perspectives:
 
-ClickeHouse use 2 stages approach: encoding + compression [9]
+- **Compression algorithms:** Facebook introduced Zstd and explained its design trade-offs [2]. TigerData categorizes time-series compression techniques by data type [4], while Databento discusses Zstd selection for financial market data [12].
+- **Encoding and storage:** ClickHouse demonstrates the benefits of combining type-aware encoding with general-purpose compression [9]. Research such as Gorilla [5], BtrBlocks [15], and DuckDB's lightweight compression [25] explores efficient encoding for time-series and analytical workloads.
+- **Industry experience:** KX provides practical guidelines for tiered compression and detailed experiments on financial data [13, 14]. Uber and eBay offer useful serialization and compression benchmarks [3, 8], although their results are relatively old. Adevinta highlights compatibility and migration considerations [11].
+- **Storage formats:** Research comparing Arrow, Parquet, and ORC provides insights into columnar storage trade-offs [23, 24].
 
-Kdb+ gave guide lines and best practice on different use cases and data tiers[13], and their case study give detailed experiments with compression algos on real financial data[14].
-
-Ebay and Uber provided detailed experiment numbers, but they are results of 10 years ago [3, 8]
-
-Adevinta's story tell us the importance of compatibility of existing system, and snappy's compression ratio is still good with fast compress / decompress speed. [11]
-
-TigerData post divide compression algorithms into 3 categories: integer, float point, data agnostic, use different compression algorithm for different data types. [4]
-
-databento focus more on HFT data, and give reasons why they choose zstd [12]
-
-Chatgpt give suggestion on use case of data [A5]:
-
-* latency sensitive
-* storage sensitive
-
-and some metrics also interesting like:
-
-* memory and cpu usage etc
-
-"A Deep Dive into Common Open Formats for Analytical DBMSs"  evaluates the suitability of Apache Arrow, Parquet, and ORC as formats for subsumption in an analytical DBMS [23]
+**What's next:** Existing results provide useful starting points, but they cannot directly determine the best solution for our systems. We should benchmark candidate approaches using representative financial data and our actual infrastructure, measuring compression ratio, CPU, memory, throughput, and end-to-end latency.
 
 ## 8. Summary
 
