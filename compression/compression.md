@@ -37,29 +37,38 @@ we are looking for a more systematic approcach, and make sure use the correct to
 ## 3. System design
 ### 3.1 Methodology
 
-we should follow steps below to do the improvements
+This section enhanced and improved with help from ChatGpt.
 
-1. Requirements and goals
+We should follow a systematic, measurement-driven approach to improve encoding and compression, rather than choosing algorithms based on intuition or isolated benchmark results.
 
-Comparing with good implementation in industry
+1. **Define requirements and goals**
+   - Identify the primary objectives: reduce storage and memory usage, CPU consumption, network traffic, or end-to-end latency.
+   - Classify services by workload: latency-sensitive, throughput-sensitive, storage-sensitive, or query-intensive.
+   - Define measurable success criteria and constraints, including compatibility and data accuracy.
 
-2. Gaps
+2. **Establish the baseline and identify gaps**
+   - Measure the current implementation across representative workloads.
+   - Record compression ratio, compression/decompression throughput, CPU and memory usage, and end-to-end latency.
+   - Identify bottlenecks and quantify the potential improvements.
 
-space and time, other [A5]
+3. **Analyze data and system characteristics**
+   - Examine data types, distributions, cardinality, ordering, and temporal patterns.
+   - Understand access patterns and data lifecycle (hot, warm, and cold tiers).
+   - Review existing infrastructure, serialization formats, storage engines, dependencies, and data-transfer paths.
 
-3. Design and implementation
+4. **Design candidate solutions**
+   - Select appropriate serialization formats, encoding techniques, and general-purpose compression algorithms.
+   - Consider combining lightweight, type-aware encoding with general-purpose compression.
+   - Evaluate trade-offs between compression ratio, CPU cost, latency, and implementation complexity.
 
-  * use cases
-  * Data properties and use cases
+5. **Benchmark and validate**
+   - Test candidates using representative production data and realistic workloads.
+   - Compare results against the baseline, including end-to-end system impact rather than codec performance alone.
+   - Check correctness, compatibility, scalability, and resource usage.
 
-      data types, distribution
-
-  * current infra, algorithms, framework, dependencies, tools etc
-  * data tiers
-
-4. Evaluation
-5. Release plan
-6. Follow ups
+6. **Roll out and iterate**
+   - Introduce changes incrementally, with monitoring and rollback mechanisms.
+   - Validate improvements in production and revisit decisions as workloads evolve.
 
 ### 3.2 Considerations
 
@@ -103,14 +112,14 @@ experiments should be done carefully on different data and use cases like Ebay, 
 
 Multiple articles listed some guides and best practices.
 
-### 3.x Service categories
+### 3.3 Service categories
 
-depends on 3 metrics of compression, we can divide our services into 2 categories below, and use different strategies:
+depends on 3 metrics of compression, services are divided into 2 categories below, and use different strategies:
 
 * latency sensitive
 * storage sensitive
 
-### 3.x Data properties
+### 3.4 Data properties
 
 Why we care about data properties, since different data types should have different encoding and compression, as mentioned in clickeHouse post. [9]
 
@@ -123,12 +132,12 @@ data properties should be considered:
 * Cardinality
 * Sorted or not
 
-### 3.x Storage
+### 3.5 Storage
 
 Row based vs column based [9]
 Parquet, arrow, ORC
 
-### 3.x Data access patterns
+### 3.6 Data access patterns
 
 * Data Tiers
 * Reading instensive, write intensive
@@ -144,9 +153,10 @@ KX suggested 3 data tiers [13]
 
 Actually we can extend this even further, like from CPU caches to S3 cloud storage, traffic corss datacenters etc.[26]
 
-### 3.x Encoing + Comparession
+### 3.7 Encoing + Comparession
 
-Row-based vs Column Based
+There are Row-based encoding and Column Based.
+former include Protobuf, Thrift, Avro, and latter include RLE, FOR, Gorilla etc.
 
 There are basicly 2 stages for the optimization, encoding and compression, as mentioned in clickeHouse posts:
 
@@ -297,40 +307,77 @@ some examples like kdb+, databento
 ## 5. Implementation
 ### 5.x Use cases
 
-we have total xx modules, and we can divide them into 3 groups:
+we have total xx modules, and we can consider divide them into 2 groups:
 
 * latency sensitive
+
+include RFQ related, and curves data etc
+
 * storage sensitive
+
+Mainly EOD grid jobs in the evening, we care not much about latency, but need process large amount of data and transfer to and from cloud, that make compression ratio with higher priority, but also need to keep in mind, we need to finish all these jobs within 30 minutes when doing recovery.
 
 ### 5.1 Infrastructure
 
-RocksDB
-Compression
-clownfish
+our current Infrastructure include:
+
+Kafka
+RabbitMq
+EMA
 Redis
-Solid encoding
+K8s
+Cloud
+Grid engines
+Stream-based mircoservices
+
+And our data tiers include:
+
+* 1st tier, in memory cache of each module
+* 2nd tier, Redis and clownfish
+* 3rd tier, RocksDB
+* 4th tier, CL, storages service
 
 ### 5.0 Current implementation
 
-#### 5.x Implementations
+Our data pipelines and stores implemented as:
 
-* Encoding
-* Compression
-* RocksDB
-* Data Tiers
-* Hot, Cold
+* Home made local cache (stores)
 
-#### 5.x Solid and IT code
+* RocksDB to save memory
 
+* Clownfish and Redis as remote in memory cache
+
+* CL + storages service for persistent data
+
+* C++ + Solid + Orca
+
+  In our case, we have model implemented with C++, Solid handle business data, include serialization / deserilization to and from json, and IT code for cache, service lifecycle, and integration.
+
+* Encoding:
+
+  Mostly our internal with Json encoding, some Protobuf, thrift, without column oriented encoding so far.
+
+  Curve data with RWF + lz4/zlib.[28]
+  > The LSEG Real-Time SDK (EMA/ETA) uses Refinitiv Wire Format (RWF)—a compact binary format—for message encoding, paired with LZ4 or ZLIB compression at the transport layer.
+
+* Compression:
+
+  gzip on some data from CL, and in Redis
 
 ### 5.x proposed improvements
 
-4.3 Encoding as stand alone module
+* Review requirements and implementation of impotant data and modules, find pain points
+* Make sure data are in the right tier
+* Consider column based storage and encoding if necessary
+* Encoding + compression as stand alone module, change encoding and compression if necessary
+* measure performance
 
 ## 6. Experiment
 
 As Uber, Ebay and Kx examples, test 3 metrics, and latency, storage of whole service.
 Also measure influence on CPU and memory usage.
+
+We are supposed to do the same measure latency, storage, and CPU, Memory usage on different servcies. Good examples are KX case study. [14]
 
 ## 7. Related works and what's next
 
@@ -352,11 +399,9 @@ Chatgpt give suggestion on use case of data [A5]:
 
 * latency sensitive
 * storage sensitive
-* query sensitive
 
 and some metrics also interesting like:
 
-* latency
 * memory and cpu usage etc
 
 "A Deep Dive into Common Open Formats for Analytical DBMSs"  evaluates the suitability of Apache Arrow, Parquet, and ORC as formats for subsumption in an analytical DBMS [23]
@@ -392,6 +437,7 @@ and some metrics also interesting like:
 25. [Lightweight Compression in DuckDB](https://www.duckdb.org/2022/10/28/lightweight-compression)
 26. [Latency Numbers Every Programmer Should Know](https://gist.github.com/jboner/2841832)
 27. ["Designing Data intensive applications"](https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/)
+28. [Refinitiv Real-Time API](https://developers.lseg.com/content/dam/devportal/api-families/real-time/real-time-sdk-c/documentation/overview-and-concepts/api_concepts_guide.pdf)
 
 ### 8.1 Answers from AI
 
